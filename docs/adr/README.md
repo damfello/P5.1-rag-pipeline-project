@@ -26,3 +26,5 @@ the options considered, what was chosen and why. Months later it answers
 | [0004](0004-document-and-chunk-contract.md) | Document and chunk contract | Accepted (amended by 0005) |
 | [0005](0005-compare-paragraph-and-small-to-big-retrieval.md) | Compare paragraph and small-to-big retrieval | Accepted |
 | [0006](0006-sentence-splitting.md) | Sentence splitting | Accepted |
+| [0007](0007-embedding-models.md) | Embedding models | Accepted |
+| [0008](0008-title-in-embedding-text.md) | Title in the embedding text | Accepted |
