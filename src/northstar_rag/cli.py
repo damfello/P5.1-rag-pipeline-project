@@ -9,9 +9,11 @@ from pathlib import Path
 
 import click
 
+from .cases import load_cases
 from .embeddings import SPECS, Embedder, SentenceTransformerEmbedder, get_spec
 from .indexing import BuiltIndex, IndexSummary, Strategy, build_index
 from .retrieval import CANDIDATE_FACTOR, DEFAULT_K, RetrievedContext, Retriever
+from .retrieval_metrics import CaseRetrieval, averages, evaluate_case
 from .store import VectorStore
 
 model_option = click.option(
@@ -42,6 +44,14 @@ k_option = click.option(
     default=DEFAULT_K,
     show_default=True,
     help="Number of contexts to retrieve (ADR 0012).",
+)
+
+cases_option = click.option(
+    "--cases",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    default=Path("data/evaluation/calibration.json"),
+    show_default=True,
+    help="Labelled cases. Use calibration.json until settings are frozen.",
 )
 
 
@@ -111,6 +121,56 @@ def render_contexts(
     return "\n".join(lines)
 
 
+def render_retrieval_report(
+    summary: IndexSummary, cases_path: Path, results: list[CaseRetrieval]
+) -> str:
+    supported = [r for r in results if r.scores]
+    abstain = [r for r in results if not r.scores]
+    lines = [
+        f"Retrieval evaluation on {cases_path.name}: {len(results)} cases "
+        f"({len(supported)} supported, {len(abstain)} should abstain)",
+        f"collection : {summary.collection} | model: {summary.model_id}",
+        "",
+        "Supported cases (* = context from an expected document)",
+    ]
+    for result in supported:
+        expected = set(result.case.expected_sources)
+        ranks = [
+            rank
+            for rank, c in enumerate(result.contexts, start=1)
+            if c.parent.document_id in expected
+        ]
+        coverage = " / ".join(f"{s.term_coverage:.2f}" for s in result.scores.values())
+        lines += [
+            f"{result.case.id}  first relevant rank: {ranks[0] if ranks else '-'}"
+            f" | top score: {result.top_score:.3f}"
+            f" | term coverage @{'/@'.join(map(str, result.scores))}: {coverage}",
+            "       "
+            + ", ".join(
+                c.parent.chunk_id + ("*" if c.parent.document_id in expected else "")
+                for c in result.contexts
+            ),
+        ]
+    lines += ["", "Should-abstain cases (top score feeds the abstention rule)"]
+    for result in abstain:
+        top = f"{result.top_score:.3f}" if result.top_score is not None else "-"
+        lines.append(
+            f"{result.case.id}  top score: {top} | "
+            + ", ".join(c.parent.chunk_id for c in result.contexts[:3])
+        )
+    lines += [
+        "",
+        f"Averages over {len(supported)} supported cases",
+        "  k   recall  precision  MRR    term coverage",
+    ]
+    for k, s in averages(results).items():
+        lines.append(
+            f"  {k:<3} {s.recall:<7.2f} {s.precision:<10.2f} "
+            f"{s.reciprocal_rank:<6.2f} {s.term_coverage:.2f}"
+        )
+    return "\n".join(lines)
+
+
 @click.group()
 def main() -> None:
     """Northstar support RAG pipeline."""
@@ -141,3 +201,18 @@ def search(question: str, model: str, strategy: str, k: int, source: Path) -> No
     with built_index(model, strategy, source) as (store, embedder, built, _, _):
         contexts = Retriever(store, embedder, built).retrieve(question, k)
         click.echo(render_contexts(built.summary, question, k, contexts))
+
+
+@main.command("eval-retrieval")
+@model_option
+@strategy_option
+@cases_option
+@source_option
+def eval_retrieval(model: str, strategy: str, cases: Path, source: Path) -> None:
+    """Retrieval metrics at k = 1, 3, 5 on labelled cases (ADR 0013)."""
+
+    loaded = load_cases(cases)
+    with built_index(model, strategy, source) as (store, embedder, built, _, _):
+        retriever = Retriever(store, embedder, built)
+        results = [evaluate_case(retriever, case) for case in loaded]
+    click.echo(render_retrieval_report(built.summary, cases, results))
