@@ -25,23 +25,28 @@ def store() -> Iterator[VectorStore]:
 
 
 def test_paragraph_index(store: VectorStore) -> None:
-    summary = build_index(
+    built = build_index(
         store, HashEmbedder(), Strategy.PARAGRAPH, KNOWLEDGE_BASE, "hash"
     )
+    summary = built.summary
     assert summary.collection == "paragraph__hash"
     assert summary.documents == 10
     assert summary.indexed_chunks == summary.stored_points == 22
     assert sum(summary.chunks_per_document.values()) == 22
     assert summary.sample.parent_id == summary.sample.chunk_id
+    assert len(built.parents) == 22  # parents are the paragraph chunks
 
 
 def test_small_to_big_index_searches_sentences(store: VectorStore) -> None:
-    summary = build_index(
+    built = build_index(
         store, HashEmbedder(), Strategy.SMALL_TO_BIG, KNOWLEDGE_BASE, "hash"
     )
+    summary = built.summary
     assert summary.collection == "small_to_big__hash"
     assert summary.indexed_chunks == summary.stored_points == 45
     assert summary.sample.parent_id != summary.sample.chunk_id  # a sentence
+    assert summary.sample.parent_id in built.parents  # ...that points to a parent
+    assert len(built.parents) == 22
 
 
 # --- Command line --------------------------------------------------------
