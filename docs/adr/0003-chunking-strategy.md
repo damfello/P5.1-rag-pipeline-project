@@ -67,3 +67,10 @@ words).
 
 *Erratum (2026-12-08): the first version stated 49 sentences; the corpus has
 45. Counts above are corrected.*
+
+## Comparison with the reference solution (after Milestone 1)
+Same approach: paragraph chunks with a word-window fallback. The reference
+uses 90 words with 15 of overlap (ours: 100/20); neither triggers on this
+corpus. It splits paragraphs on an exact blank line (`"\n\n"`); ours also
+accepts blank lines that contain spaces. It avoids a last window made only of
+overlap by shortening the `range`; ours stops once a window reaches the end.

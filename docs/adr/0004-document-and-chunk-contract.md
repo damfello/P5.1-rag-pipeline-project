@@ -42,3 +42,9 @@ handle one error type for all ingestion problems.
 - Adding a field to chunks is a deliberate change to the contract and its
   tests.
 - Payload and report serialisation can use `model_dump()` directly.
+
+## Comparison with the reference solution (after Milestone 1)
+The reference also uses Pydantic models, but they are not frozen, do not
+restrict `document_id` to citable characters, do not strip whitespace and
+have no `parent_id`. It rebuilds chunks from Qdrant payloads by casting
+fields; ours validates the payload through the `Chunk` contract again.
