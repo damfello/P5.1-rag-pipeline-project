@@ -23,4 +23,6 @@ the options considered, what was chosen and why. Months later it answers
 | [0001](0001-project-structure-and-tooling.md) | Project structure and tooling | Accepted |
 | [0002](0002-use-of-the-reference-solution.md) | Use of the reference solution | Accepted |
 | [0003](0003-chunking-strategy.md) | Chunking strategy | Accepted |
-| [0004](0004-document-and-chunk-contract.md) | Document and chunk contract | Accepted |
+| [0004](0004-document-and-chunk-contract.md) | Document and chunk contract | Accepted (amended by 0005) |
+| [0005](0005-compare-paragraph-and-small-to-big-retrieval.md) | Compare paragraph and small-to-big retrieval | Accepted |
+| [0006](0006-sentence-splitting.md) | Sentence splitting | Accepted |

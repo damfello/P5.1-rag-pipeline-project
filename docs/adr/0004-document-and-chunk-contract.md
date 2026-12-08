@@ -1,6 +1,6 @@
 # 0004. Document and chunk contract
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by 0005: chunks gain a required `parent_id`)
 - **Date:** 2026-12-08
 
 ## Context

@@ -10,7 +10,8 @@ is lost when a chunk is filtered for safety.
 
 Measured corpus (`data/knowledge_base/`): 10 Markdown documents, each a
 `# Title` followed by 2-3 paragraphs; 22 paragraphs of 24-43 words (median
-33); 49 sentences; no subheadings or lists; 705 words in total. In this corpus
+33); 45 sentences (15.7 words on average); no subheadings or lists; 705 words
+in total. In this corpus
 each paragraph covers one sub-topic (e.g. `billing-refunds`: eligibility and
 what to send / review time / out-of-scope requests). The prompt-injection
 example sits alone in paragraph 2 of `retrieved-content-safety`.
@@ -26,7 +27,7 @@ example sits alone in paragraph 2 of `retrieved-content-safety`.
 3. **Whole document** (10 chunks) – simplest. Cons: filtering the injection
    removes all of `retrieved-content-safety`, the source that answers the
    safety question; top-3 returns 30 % of the corpus; coarse citations.
-4. **Sentences** (49 chunks) – precise vectors. Cons: sentences lose their
+4. **Sentences** (45 chunks) – precise vectors. Cons: sentences lose their
    referent ("The requester must provide..." without the condition it
    belongs to); top-3 returns disconnected fragments.
 
@@ -51,8 +52,8 @@ safety guidance. The fallback exists because the brief requires splitting
 long documents and because embedding models truncate long inputs silently
 (MiniLM accepts 256 tokens, about 190 words). 100 words is about 130 tokens,
 about twice the longest current paragraph; 20 words of overlap is about
-1.5 average sentences, so a sentence cut at a window edge appears whole in
-the next window. Today the fallback never triggers (longest paragraph: 43
+1.3 average sentences, so a typical sentence cut at a window edge appears
+whole in the next window. Today the fallback never triggers (longest paragraph: 43
 words).
 
 ## Consequences
@@ -61,5 +62,8 @@ words).
 - The window counts words, not model tokens, and can still cut mid-sentence.
 - Validate with `recall@3` and MRR on `calibration.json` once retrieval
   exists; revisit `MAX_WORDS` when the embedding model is chosen.
-- Possible improvement for the report: sentence-window ("small-to-big")
-  retrieval – search sentences, pass the surrounding paragraph to generation.
+- Sentence-level search with paragraph context ("small-to-big") is compared
+  against this strategy as an experiment: see ADR 0005.
+
+*Erratum (2026-12-08): the first version stated 49 sentences; the corpus has
+45. Counts above are corrected.*
