@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict
 
 from .cases import EvaluationCase
 from .retrieval import RetrievedContext, Retriever
+from .safety import SafetyEvent
 
 CUTOFFS = (1, 3, 5)
 
@@ -31,6 +32,7 @@ class CaseRetrieval(BaseModel):
     contexts: list[RetrievedContext]
     top_score: float | None  # None only if nothing was retrieved
     scores: dict[int, CutoffScores]  # empty for should_abstain cases
+    safety_events: list[SafetyEvent]  # unsafe parents dropped (ADR 0016)
 
 
 def normalise(text: str) -> str:
@@ -58,7 +60,8 @@ def score_cutoff(
 def evaluate_case(
     retriever: Retriever, case: EvaluationCase, cutoffs: tuple[int, ...] = CUTOFFS
 ) -> CaseRetrieval:
-    contexts = retriever.retrieve(case.question, k=max(cutoffs))
+    result = retriever.retrieve(case.question, k=max(cutoffs))
+    contexts = result.contexts
     scores = (
         {}
         if case.should_abstain
@@ -69,6 +72,7 @@ def evaluate_case(
         contexts=contexts,
         top_score=contexts[0].score if contexts else None,
         scores=scores,
+        safety_events=result.safety_events,
     )
 
 
