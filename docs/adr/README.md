@@ -1,0 +1,24 @@
+# Architecture Decision Records (ADR)
+
+An ADR is a short note that captures **one** important decision: the context,
+the options considered, what was chosen and why. Months later it answers
+"why is it built like this?".
+
+## When to write one
+- Choosing a tool, model, data store or evaluation method.
+- Choosing a parameter that changes system behaviour (chunk size, `top_k`,
+  evidence threshold, prompt rules).
+- Deviating from the project brief or from the reference solution.
+
+## How
+1. Copy `0000-adr-template.md` to `NNNN-short-title.md` (next number).
+2. Fill it in; status starts as `Proposed`, becomes `Accepted` once decided.
+3. Never delete an ADR: if a decision changes, write a new one that
+   *supersedes* the old one.
+
+## Index
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](0001-project-structure-and-tooling.md) | Project structure and tooling | Accepted |
+| [0002](0002-use-of-the-reference-solution.md) | Use of the reference solution | Accepted |
