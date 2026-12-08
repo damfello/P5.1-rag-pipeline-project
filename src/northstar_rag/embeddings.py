@@ -44,7 +44,7 @@ MINILM = EmbeddingSpec(
 EMBEDDING_GEMMA = EmbeddingSpec(
     key="embeddinggemma",
     name="google/embeddinggemma-300m",
-    revision=None,  # pinned after the first download (ADR 0007)
+    revision="57c266a740f537b4dc058e1b0cda161fd15afa75",  # first download
     query_template="task: search result | query: {text}",
     document_template="title: {title} | text: {text}",
 )

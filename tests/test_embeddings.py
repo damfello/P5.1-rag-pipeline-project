@@ -3,6 +3,7 @@
 No test downloads a model: the real embedder gets an injected fake model.
 """
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -74,6 +75,13 @@ def test_orphan_sentence_gets_its_topic_from_the_title(spec: Any) -> None:
     orphan = chunk("privacy-data-1-s0", sentence_chunks(paragraphs()))
     assert "personal information" not in orphan.text.lower()
     assert "Handling Personal Information" in spec.format_document(orphan)
+
+
+@pytest.mark.parametrize("spec", [MINILM, EMBEDDING_GEMMA])
+def test_models_are_pinned_to_an_exact_revision(spec: Any) -> None:
+    # A commit hash, not a branch name: the same weights on every machine.
+    assert spec.revision is not None
+    assert re.fullmatch(r"[0-9a-f]{40}", spec.revision)
 
 
 def test_models_are_looked_up_by_key() -> None:

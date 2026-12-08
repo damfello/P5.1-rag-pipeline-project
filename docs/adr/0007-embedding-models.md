@@ -34,8 +34,10 @@ Options 1 and 2, compared as an experiment; option 3 is deferred.
   2. With the chosen model, compare `paragraph` vs `small_to_big` (ADR 0005).
 - Versions: MiniLM is pinned to revision
   `1110a243fdf4706b3f48f1d95db1a4f5529b4d41` (the revision pinned by the
-  course). EmbeddingGemma is pinned to the revision of the first download
-  (read from the local Hugging Face cache) in a follow-up change.
+  course). EmbeddingGemma is pinned to revision
+  `57c266a740f537b4dc058e1b0cda161fd15afa75`, the revision of the first
+  download on 2026-12-08 (read from the local Hugging Face cache); verified
+  on Duvan's machine to load and return 768-dimensional vectors.
 - Gemini API embeddings may be added later as an optional comparison; they
   must never be required to run the project.
 
