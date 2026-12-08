@@ -9,6 +9,7 @@ from pathlib import Path
 
 import click
 
+from .abstention import MIN_SCORE, decide
 from .cases import load_cases
 from .embeddings import SPECS, Embedder, SentenceTransformerEmbedder, get_spec
 from .indexing import BuiltIndex, IndexSummary, Strategy, build_index
@@ -47,6 +48,14 @@ k_option = click.option(
     help="Number of contexts to retrieve (ADR 0012).",
 )
 
+min_score_option = click.option(
+    "--min-score",
+    type=click.FloatRange(-1.0, 1.0),
+    default=MIN_SCORE,
+    show_default=True,
+    help="Abstain if the best safe context scores below this (ADR 0017). "
+    "Calibrated for embeddinggemma + paragraph only.",
+)
 cases_option = click.option(
     "--cases",
     type=click.Path(exists=True, dir_okay=False, path_type=Path),
@@ -109,8 +118,18 @@ def render_safety(events: list[SafetyEvent]) -> list[str]:
     ]
 
 
+def render_decision(result: RetrievalResult, min_score: float) -> str:
+    decision = decide(result, min_score)
+    best = f"{result.contexts[0].score:.3f}" if result.contexts else "none"
+    return f"DECISION: {decision.value} (best safe score {best}, min score {min_score})"
+
+
 def render_contexts(
-    summary: IndexSummary, question: str, k: int, result: RetrievalResult
+    summary: IndexSummary,
+    question: str,
+    k: int,
+    result: RetrievalResult,
+    min_score: float,
 ) -> str:
     lines = [
         f"Question   : {question}",
@@ -122,12 +141,14 @@ def render_contexts(
                 *lines,
                 "BLOCKED: the question contains an injection attempt.",
                 *render_safety(result.safety_events),
+                render_decision(result, min_score),
             ]
         )
     lines += [
         f"k={k} | candidates={k * CANDIDATE_FACTOR} | contexts returned: "
         f"{len(result.contexts)}",
         *render_safety(result.safety_events),
+        render_decision(result, min_score),
     ]
     for context in result.contexts:
         lines += [
@@ -140,8 +161,16 @@ def render_contexts(
     return "\n".join(lines)
 
 
+def mark(result: CaseRetrieval) -> str:
+    verdict = "OK" if result.decision_correct else "WRONG"
+    return f"decision: {result.decision.value} {verdict}"
+
+
 def render_retrieval_report(
-    summary: IndexSummary, cases_path: Path, results: list[CaseRetrieval]
+    summary: IndexSummary,
+    cases_path: Path,
+    results: list[CaseRetrieval],
+    min_score: float,
 ) -> str:
     supported = [r for r in results if r.scores]
     abstain = [r for r in results if not r.scores]
@@ -149,6 +178,7 @@ def render_retrieval_report(
         f"Retrieval evaluation on {cases_path.name}: {len(results)} cases "
         f"({len(supported)} supported, {len(abstain)} should abstain)",
         f"collection : {summary.collection} | model: {summary.model_id}",
+        f"min score  : {min_score} (abstain below it)",
         "",
         "Supported cases (* = context from an expected document)",
     ]
@@ -163,7 +193,8 @@ def render_retrieval_report(
         lines += [
             f"{result.case.id}  first relevant rank: {ranks[0] if ranks else '-'}"
             f" | top score: {result.top_score:.3f}"
-            f" | term coverage @{'/@'.join(map(str, result.scores))}: {coverage}",
+            f" | term coverage @{'/@'.join(map(str, result.scores))}: {coverage}"
+            f" | {mark(result)}",
             "       "
             + ", ".join(
                 c.parent.chunk_id + ("*" if c.parent.document_id in expected else "")
@@ -175,7 +206,7 @@ def render_retrieval_report(
     for result in abstain:
         top = f"{result.top_score:.3f}" if result.top_score is not None else "-"
         lines.append(
-            f"{result.case.id}  top score: {top} | "
+            f"{result.case.id}  top score: {top} | {mark(result)} | "
             + ", ".join(c.parent.chunk_id for c in result.contexts[:3])
         )
         lines += ["       " + line for line in render_safety(result.safety_events)]
@@ -189,6 +220,11 @@ def render_retrieval_report(
             f"  {k:<3} {s.recall:<7.2f} {s.precision:<10.2f} "
             f"{s.reciprocal_rank:<6.2f} {s.term_coverage:.2f}"
         )
+    correct = sum(r.decision_correct for r in results)
+    lines += [
+        "",
+        f"Decision accuracy: {correct}/{len(results)} = {correct / len(results):.2f}",
+    ]
     return "\n".join(lines)
 
 
@@ -213,27 +249,35 @@ def index(model: str, strategy: str, source: Path) -> None:
 @model_option
 @strategy_option
 @k_option
+@min_score_option
 @source_option
-def search(question: str, model: str, strategy: str, k: int, source: Path) -> None:
+def search(
+    question: str, model: str, strategy: str, k: int, min_score: float, source: Path
+) -> None:
     """Show the k contexts retrieved for a question (no answer generated)."""
 
     if not question.strip():
         raise click.BadParameter("the question is empty.", param_hint="QUESTION")
     with built_index(model, strategy, source) as (store, embedder, built, _, _):
         result = Retriever(store, embedder, built).retrieve(question, k)
-        click.echo(render_contexts(built.summary, question, k, result))
+        click.echo(render_contexts(built.summary, question, k, result, min_score))
 
 
 @main.command("eval-retrieval")
 @model_option
 @strategy_option
+@min_score_option
 @cases_option
 @source_option
-def eval_retrieval(model: str, strategy: str, cases: Path, source: Path) -> None:
+def eval_retrieval(
+    model: str, strategy: str, min_score: float, cases: Path, source: Path
+) -> None:
     """Retrieval metrics at k = 1, 3, 5 on labelled cases (ADR 0013)."""
 
     loaded = load_cases(cases)
     with built_index(model, strategy, source) as (store, embedder, built, _, _):
         retriever = Retriever(store, embedder, built)
-        results = [evaluate_case(retriever, case) for case in loaded]
-    click.echo(render_retrieval_report(built.summary, cases, results))
+        results = [
+            evaluate_case(retriever, case, min_score=min_score) for case in loaded
+        ]
+    click.echo(render_retrieval_report(built.summary, cases, results, min_score))

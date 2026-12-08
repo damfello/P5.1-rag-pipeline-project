@@ -70,3 +70,7 @@ check), as OWASP recommends.
   to describe the threat; the alternative was removed.
 - Paraphrased or non-English attacks are not detected: documented
   limitation and a recommendation for the report (guardrail classifier).
+- The first version of `safety.py` stored the invisible characters of its
+  own pattern as raw characters instead of `\u` escapes (an artefact of how
+  the file was written). A test now fails if any file in `src/` or `tests/`
+  contains raw invisible characters (fixed with ADR 0017's change).

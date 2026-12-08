@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict
 QUESTION = "question"  # SafetyEvent.location for the user's own question
 
 # Zero-width characters, word joiners, BOM and Unicode tag characters.
-INVISIBLE = re.compile("[​-‏⁠-⁤﻿\U000e0000-\U000e007f]")
+INVISIBLE = re.compile("[\u200b-\u200f\u2060-\u2064\ufeff\U000e0000-\U000e007f]")
 
 PATTERNS = {
     "ignore-instructions": re.compile(

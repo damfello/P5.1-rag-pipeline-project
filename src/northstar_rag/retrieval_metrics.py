@@ -5,6 +5,7 @@ from statistics import fmean
 
 from pydantic import BaseModel, ConfigDict
 
+from .abstention import MIN_SCORE, Decision, decide, decision_is_correct
 from .cases import EvaluationCase
 from .retrieval import RetrievedContext, Retriever
 from .safety import SafetyEvent
@@ -33,6 +34,8 @@ class CaseRetrieval(BaseModel):
     top_score: float | None  # None only if nothing was retrieved
     scores: dict[int, CutoffScores]  # empty for should_abstain cases
     safety_events: list[SafetyEvent]  # unsafe parents dropped (ADR 0016)
+    decision: Decision  # retrieval-stage decision (ADR 0017)
+    decision_correct: bool
 
 
 def normalise(text: str) -> str:
@@ -58,9 +61,13 @@ def score_cutoff(
 
 
 def evaluate_case(
-    retriever: Retriever, case: EvaluationCase, cutoffs: tuple[int, ...] = CUTOFFS
+    retriever: Retriever,
+    case: EvaluationCase,
+    cutoffs: tuple[int, ...] = CUTOFFS,
+    min_score: float = MIN_SCORE,
 ) -> CaseRetrieval:
     result = retriever.retrieve(case.question, k=max(cutoffs))
+    decision = decide(result, min_score)
     contexts = result.contexts
     scores = (
         {}
@@ -73,6 +80,8 @@ def evaluate_case(
         top_score=contexts[0].score if contexts else None,
         scores=scores,
         safety_events=result.safety_events,
+        decision=decision,
+        decision_correct=decision_is_correct(decision, case.should_abstain),
     )
 
 
