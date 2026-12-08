@@ -1,6 +1,7 @@
 """Load the Markdown knowledge base and split it into citable chunks.
 
-See ADR 0003 (chunking strategy) and ADR 0004 (document and chunk contract).
+See ADR 0003 (paragraph chunks), ADR 0004 (contract), ADR 0005 (small-to-big
+sentence chunks) and ADR 0006 (sentence splitting).
 """
 
 import re
@@ -15,6 +16,8 @@ OVERLAP_WORDS = 20
 DOCUMENT_ID_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 # A paragraph ends at a blank line (possibly containing spaces).
 PARAGRAPH_BREAK = re.compile(r"\n\s*\n")
+# A sentence ends at . ? or ! followed by whitespace (no abbreviation handling).
+SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+")
 
 
 class Document(BaseModel):
@@ -37,6 +40,9 @@ class Chunk(BaseModel):
     title: str = Field(min_length=1)
     position: int = Field(ge=0)
     text: str = Field(min_length=1)
+    # Context unit passed to generation: itself for a paragraph chunk,
+    # the containing paragraph chunk for a sentence chunk (ADR 0005).
+    parent_id: str = Field(min_length=1)
 
 
 def parse_document(path: Path) -> Document:
@@ -102,14 +108,44 @@ def chunk_documents(
         position = 0  # restarts for every document
         for paragraph in split_paragraphs(document.text):
             for passage in window_words(paragraph, max_words, overlap_words):
+                chunk_id = f"{document.document_id}-{position}"
                 chunks.append(
                     Chunk(
-                        chunk_id=f"{document.document_id}-{position}",
+                        chunk_id=chunk_id,
                         document_id=document.document_id,
                         title=document.title,
                         position=position,
                         text=passage,
+                        parent_id=chunk_id,
                     )
                 )
                 position += 1
+    return chunks
+
+
+def split_sentences(text: str) -> list[str]:
+    """Split a paragraph into sentences with a simple punctuation rule."""
+
+    return [sentence for sentence in SENTENCE_BREAK.split(text.strip()) if sentence]
+
+
+def sentence_chunks(parents: list[Chunk]) -> list[Chunk]:
+    """Small-to-big search units: one chunk per sentence of each parent."""
+
+    chunks: list[Chunk] = []
+    positions: dict[str, int] = {}  # next sentence position per document
+    for parent in parents:
+        for index, sentence in enumerate(split_sentences(parent.text)):
+            position = positions.get(parent.document_id, 0)
+            chunks.append(
+                Chunk(
+                    chunk_id=f"{parent.chunk_id}-s{index}",
+                    document_id=parent.document_id,
+                    title=parent.title,
+                    position=position,
+                    text=sentence,
+                    parent_id=parent.chunk_id,
+                )
+            )
+            positions[parent.document_id] = position + 1
     return chunks
