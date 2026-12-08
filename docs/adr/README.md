@@ -32,3 +32,4 @@ the options considered, what was chosen and why. Months later it answers
 | [0010](0010-in-memory-index.md) | In-memory index rebuilt by every command | Accepted |
 | [0011](0011-run-configuration-via-cli-options.md) | Run configuration via command options | Accepted |
 | [0012](0012-retrieval-k-and-candidates.md) | Retrieval: k contexts from k × 5 candidates | Accepted |
+| [0013](0013-retrieval-metrics.md) | Retrieval metrics | Accepted |
