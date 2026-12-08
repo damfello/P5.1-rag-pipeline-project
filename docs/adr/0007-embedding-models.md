@@ -54,3 +54,13 @@ one variable per step keeps every metric difference explainable.
   an injected fake model.
 - Using EmbeddingGemma requires a Hugging Face account, accepting Google's
   licence on the model page, and `hf auth login` once per machine.
+
+## Comparison with the reference solution (after Milestone 1)
+The reference uses MiniLM only, pinned to the same revision (our pin was
+taken from the course configuration). It has no second model and no
+query/document templates.
+
+Measured on Duvan's machine (one run each, Windows, CPU): loading takes
+13.0-13.3 s for MiniLM and 16.1-16.3 s for EmbeddingGemma; embedding and
+indexing takes 0.3 s for MiniLM and 2.4 s (22 paragraphs) / 3.1 s
+(45 sentences) for EmbeddingGemma.

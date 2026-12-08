@@ -48,3 +48,9 @@ option; correctness and clarity decide.
 - Qdrant local mode is exact (brute-force) search, suitable for this corpus;
   a larger corpus would move to a Qdrant server with an HNSW index, using
   the same client code.
+
+## Comparison with the reference solution (after Milestone 1)
+The reference also uses Qdrant local mode with cosine distance, `uuid5` point
+IDs from chunk IDs, the chunk as payload, and validation before deleting a
+collection. It uses a single collection (`northstar_support`) because it has
+one configuration; we use one per strategy and model.

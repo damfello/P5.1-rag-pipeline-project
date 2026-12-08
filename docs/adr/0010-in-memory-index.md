@@ -34,3 +34,11 @@ rebuilds the index from the sources" by construction.
 - No index files to manage or ignore in Git.
 - Recommendation for the report: a persistent index with a version
   fingerprint before scaling beyond this corpus.
+
+## Comparison with the reference solution (after Milestone 1)
+The reference is in memory by default and offers an optional on-disk path,
+but still rebuilds the index on every command (no incremental indexing).
+
+Measured on Duvan's machine: model loading takes 13-16 s and rebuilding the
+index 0.3-3.1 s per command, so a persistent index would save at most about
+3 s per command. This supports the decision.

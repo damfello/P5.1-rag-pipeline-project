@@ -49,3 +49,7 @@ document) matters little because citations and recall are per document.
 ## Consequences
 - Templates are unit-tested without downloading models.
 - A title-on/title-off experiment remains possible later if needed.
+
+## Comparison with the reference solution (after Milestone 1)
+The reference also embeds title + text (`"{title}\n{text}"`) and embeds the
+question as-is: the same choice as ours for MiniLM.

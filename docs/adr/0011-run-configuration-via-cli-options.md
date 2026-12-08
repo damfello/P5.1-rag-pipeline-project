@@ -40,3 +40,8 @@ more here than typing less.
 - The CLI is a thin layer: the indexing logic lives in
   `northstar_rag.indexing` and is tested without the command line.
 - Tests replace the embedder factory, so CLI tests never download models.
+
+## Comparison with the reference solution (after Milestone 1)
+The reference reads its settings from `.env` and adds two global options:
+`--hash-smoke` (run the commands with the test embedder, no model download)
+and `--min-score` (override the evidence threshold).
