@@ -35,3 +35,4 @@ the options considered, what was chosen and why. Months later it answers
 | [0013](0013-retrieval-metrics.md) | Retrieval metrics | Accepted |
 | [0014](0014-embedding-model-selected.md) | Embedding model selected: EmbeddingGemma | Accepted |
 | [0015](0015-chunking-strategy-selected.md) | Chunking strategy selected: paragraphs | Accepted |
+| [0016](0016-prompt-injection-filter.md) | Prompt-injection filter | Accepted |

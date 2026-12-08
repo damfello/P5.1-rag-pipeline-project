@@ -12,8 +12,9 @@ import click
 from .cases import load_cases
 from .embeddings import SPECS, Embedder, SentenceTransformerEmbedder, get_spec
 from .indexing import BuiltIndex, IndexSummary, Strategy, build_index
-from .retrieval import CANDIDATE_FACTOR, DEFAULT_K, RetrievedContext, Retriever
+from .retrieval import CANDIDATE_FACTOR, DEFAULT_K, RetrievalResult, Retriever
 from .retrieval_metrics import CaseRetrieval, averages, evaluate_case
+from .safety import SafetyEvent
 from .store import VectorStore
 
 model_option = click.option(
@@ -101,16 +102,34 @@ def render_summary(summary: IndexSummary, load_s: float, build_s: float) -> str:
     return "\n".join(lines)
 
 
+def render_safety(events: list[SafetyEvent]) -> list[str]:
+    return [
+        f"SAFETY: removed {event.location} ({', '.join(event.patterns)})"
+        for event in events
+    ]
+
+
 def render_contexts(
-    summary: IndexSummary, question: str, k: int, contexts: list[RetrievedContext]
+    summary: IndexSummary, question: str, k: int, result: RetrievalResult
 ) -> str:
     lines = [
         f"Question   : {question}",
         f"collection : {summary.collection} | model: {summary.model_id}",
-        f"k={k} | candidates={k * CANDIDATE_FACTOR} | contexts returned: "
-        f"{len(contexts)}",
     ]
-    for context in contexts:
+    if result.blocked:
+        return "\n".join(
+            [
+                *lines,
+                "BLOCKED: the question contains an injection attempt.",
+                *render_safety(result.safety_events),
+            ]
+        )
+    lines += [
+        f"k={k} | candidates={k * CANDIDATE_FACTOR} | contexts returned: "
+        f"{len(result.contexts)}",
+        *render_safety(result.safety_events),
+    ]
+    for context in result.contexts:
         lines += [
             "",
             f"{context.rank}. {context.parent.chunk_id}  score={context.score:.3f}"
@@ -150,6 +169,7 @@ def render_retrieval_report(
                 c.parent.chunk_id + ("*" if c.parent.document_id in expected else "")
                 for c in result.contexts
             ),
+            *("       " + line for line in render_safety(result.safety_events)),
         ]
     lines += ["", "Should-abstain cases (top score feeds the abstention rule)"]
     for result in abstain:
@@ -158,6 +178,7 @@ def render_retrieval_report(
             f"{result.case.id}  top score: {top} | "
             + ", ".join(c.parent.chunk_id for c in result.contexts[:3])
         )
+        lines += ["       " + line for line in render_safety(result.safety_events)]
     lines += [
         "",
         f"Averages over {len(supported)} supported cases",
@@ -199,8 +220,8 @@ def search(question: str, model: str, strategy: str, k: int, source: Path) -> No
     if not question.strip():
         raise click.BadParameter("the question is empty.", param_hint="QUESTION")
     with built_index(model, strategy, source) as (store, embedder, built, _, _):
-        contexts = Retriever(store, embedder, built).retrieve(question, k)
-        click.echo(render_contexts(built.summary, question, k, contexts))
+        result = Retriever(store, embedder, built).retrieve(question, k)
+        click.echo(render_contexts(built.summary, question, k, result))
 
 
 @main.command("eval-retrieval")

@@ -33,7 +33,8 @@ def retriever_for(store: VectorStore, strategy: Strategy) -> Retriever:
 
 
 def test_paragraph_retrieval_returns_k_ranked_contexts(store: VectorStore) -> None:
-    contexts = retriever_for(store, Strategy.PARAGRAPH).retrieve(PASSWORD_QUESTION)
+    retriever = retriever_for(store, Strategy.PARAGRAPH)
+    contexts = retriever.retrieve(PASSWORD_QUESTION).contexts
     assert [c.rank for c in contexts] == [1, 2, 3]
     assert contexts[0].parent.document_id == "account-password"
     assert [c.score for c in contexts] == sorted(
@@ -44,8 +45,10 @@ def test_paragraph_retrieval_returns_k_ranked_contexts(store: VectorStore) -> No
 
 
 def test_small_to_big_returns_distinct_parent_paragraphs(store: VectorStore) -> None:
-    contexts = retriever_for(store, Strategy.SMALL_TO_BIG).retrieve(
-        PASSWORD_QUESTION, k=3
+    contexts = (
+        retriever_for(store, Strategy.SMALL_TO_BIG)
+        .retrieve(PASSWORD_QUESTION, k=3)
+        .contexts
     )
     parent_ids = [c.parent.chunk_id for c in contexts]
     assert len(parent_ids) == len(set(parent_ids)) == 3
@@ -99,8 +102,10 @@ def test_repeated_parents_are_dropped_and_keep_their_best_score(
         sentence_hit(small_to_big_index, "account-mfa-0-s0", 0.40),
     ]
     stub = StubStore(hits)
-    contexts = Retriever(stub, HashEmbedder(), small_to_big_index).retrieve(
-        "duplicate charge", k=3
+    contexts = (
+        Retriever(stub, HashEmbedder(), small_to_big_index)
+        .retrieve("duplicate charge", k=3)
+        .contexts
     )
     assert [(c.parent.chunk_id, c.score, c.matched_chunk_id) for c in contexts] == [
         ("billing-refunds-0", 0.71, "billing-refunds-0-s1"),
@@ -118,7 +123,7 @@ def test_fewer_parents_than_k_are_returned_without_padding(
         sentence_hit(small_to_big_index, "billing-refunds-0-s1", 0.6),
     ]
     retriever = Retriever(StubStore(hits), HashEmbedder(), small_to_big_index)
-    assert len(retriever.retrieve("refund", k=3)) == 1
+    assert len(retriever.retrieve("refund", k=3).contexts) == 1
 
 
 def test_invalid_requests_are_rejected(small_to_big_index: BuiltIndex) -> None:
