@@ -66,4 +66,8 @@ uv run poe check              # lint + our tests (run before every commit)
 uv run poe format             # auto-format and auto-fix lint issues
 uv run poe                    # list all tasks
 uv run pytest solution/tests  # reference solution tests (not part of check)
+
+# Pipeline (ADR 0011): every run states its configuration
+uv run northstar-rag index --model minilm --strategy paragraph
+uv run northstar-rag index --model embeddinggemma --strategy small_to_big
 ```

@@ -30,3 +30,4 @@ the options considered, what was chosen and why. Months later it answers
 | [0008](0008-title-in-embedding-text.md) | Title in the embedding text | Accepted |
 | [0009](0009-vector-store.md) | Vector store | Accepted |
 | [0010](0010-in-memory-index.md) | In-memory index rebuilt by every command | Accepted |
+| [0011](0011-run-configuration-via-cli-options.md) | Run configuration via command options | Accepted |
