@@ -37,6 +37,15 @@ class IndexSummary(BaseModel):
     sample: Chunk
 
 
+class BuiltIndex(BaseModel):
+    """A built collection plus the parent chunks its hits point to."""
+
+    model_config = ConfigDict(frozen=True)
+
+    summary: IndexSummary
+    parents: dict[str, Chunk]  # parent_id -> paragraph chunk (context unit)
+
+
 def search_units(parents: list[Chunk], strategy: Strategy) -> list[Chunk]:
     """Paragraphs search as themselves; small-to-big searches their sentences."""
 
@@ -51,14 +60,15 @@ def build_index(
     strategy: Strategy,
     source_dir: Path,
     model_key: str,
-) -> IndexSummary:
+) -> BuiltIndex:
     """Rebuild one collection from the source documents (ADR 0010)."""
 
     documents = load_documents(source_dir)
-    units = search_units(chunk_documents(documents), strategy)
+    parents = chunk_documents(documents)
+    units = search_units(parents, strategy)
     collection = collection_name(strategy.value, model_key)
     store.build(collection, units, embedder.embed_documents(units))
-    return IndexSummary(
+    summary = IndexSummary(
         collection=collection,
         strategy=strategy,
         model_id=embedder.model_id,
@@ -68,4 +78,7 @@ def build_index(
         stored_points=store.count(collection),  # read back from Qdrant
         chunks_per_document=dict(Counter(unit.document_id for unit in units)),
         sample=units[0],
+    )
+    return BuiltIndex(
+        summary=summary, parents={parent.chunk_id: parent for parent in parents}
     )
