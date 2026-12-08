@@ -33,3 +33,5 @@ the options considered, what was chosen and why. Months later it answers
 | [0011](0011-run-configuration-via-cli-options.md) | Run configuration via command options | Accepted |
 | [0012](0012-retrieval-k-and-candidates.md) | Retrieval: k contexts from k × 5 candidates | Accepted |
 | [0013](0013-retrieval-metrics.md) | Retrieval metrics | Accepted |
+| [0014](0014-embedding-model-selected.md) | Embedding model selected: EmbeddingGemma | Accepted |
+| [0015](0015-chunking-strategy-selected.md) | Chunking strategy selected: paragraphs | Accepted |
