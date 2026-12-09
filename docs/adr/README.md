@@ -40,3 +40,5 @@ the options considered, what was chosen and why. Months later it answers
 | [0018](0018-extractive-generator.md) | Extractive generator (no-key baseline) | Accepted |
 | [0019](0019-citation-validation-and-answer-statuses.md) | Citation validation and answer statuses | Accepted |
 | [0020](0020-deferred-second-abstention-layer-and-llm.md) | Deferred: second abstention layer and provider-backed generation | Accepted |
+| [0021](0021-frozen-configuration.md) | Frozen configuration file | Accepted |
+| [0022](0022-answer-metrics-rubric.md) | Answer metrics rubric | Accepted |
