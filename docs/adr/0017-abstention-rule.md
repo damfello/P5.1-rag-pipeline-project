@@ -60,3 +60,11 @@ two-document answer needs.
   evaluation on `questions.json` is the real test.
 - A high score does not prove the policy applies (cal04). Generation adds a
   second abstention layer when the context does not answer the question.
+
+## Outcome and comparison with the reference solution (after Milestone 3)
+On `questions.json` the rule abstained correctly on all 3 unsupported cases
+(best scores 0.257 or lower) but rejected q09, a two-document question whose
+evidence was retrieved (best score 0.474): the unmeasurable risk noted above.
+The reference uses a low per-hit threshold (0.30) plus a lexical and topic
+guard in the generator, and answers q09. A permissive first layer needs a
+second layer; see ADR 0020 and the report's recommendations.

@@ -53,6 +53,15 @@ def test_frozen_file_holds_the_selected_system_and_baselines() -> None:
     assert len(sha256) == 64
 
 
+def test_config_hash_ignores_line_endings(tmp_path: Path) -> None:
+    lf = FROZEN.read_bytes().replace(b"\r\n", b"\n")
+    (tmp_path / "lf.toml").write_bytes(lf)
+    (tmp_path / "crlf.toml").write_bytes(lf.replace(b"\n", b"\r\n"))
+    _, lf_hash = load_frozen(tmp_path / "lf.toml")
+    _, crlf_hash = load_frozen(tmp_path / "crlf.toml")
+    assert lf_hash == crlf_hash  # same content, same hash on Windows and Linux
+
+
 def test_invalid_frozen_configs_are_rejected() -> None:
     config, _ = load_frozen(FROZEN)
     raw = config.model_dump()

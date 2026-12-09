@@ -43,3 +43,9 @@ sources.
   regression check and for a future generator.
 - Relevance counts terms, not fluency: a correct answer that uses synonyms
   of a required term scores lower.
+
+## Comparison with the reference solution (after Milestone 3)
+The reference uses the same literal definitions for answer relevance and
+faithfulness, and adds HitRate@k and "citation correctness" against the
+expected sources. Our citation validity checks against the retrieved
+documents instead.

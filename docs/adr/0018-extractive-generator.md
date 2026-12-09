@@ -53,3 +53,9 @@ selection reuses the model already validated for retrieval.
   how low the threshold must stay to keep supported answers.
 - Extractive answers can read awkwardly (two sentences out of context);
   answer relevance is measured on required terms, not style.
+
+## Outcome and comparison with the reference solution (after Milestone 3)
+Faithfulness 1.00 on all 12 answers, but relevance 0.50 on q10 and q14: the
+sentence holding a required term lost under the 2-sentence cap. The
+reference returns the accepted passages of the single most lexically
+supported source, which is longer but complete (relevance 1.00).

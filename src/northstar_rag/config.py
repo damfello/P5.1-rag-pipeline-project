@@ -61,8 +61,12 @@ class FrozenConfig(BaseModel):
 
 
 def load_frozen(path: Path = DEFAULT_CONFIG) -> tuple[FrozenConfig, str]:
-    """The validated configuration and the SHA-256 of the file's bytes."""
+    """The validated configuration and the SHA-256 of its content.
 
-    raw = path.read_bytes()
+    Line endings are normalised first, so a Windows checkout (CRLF) and a
+    Linux one (LF) of the same file give the same hash.
+    """
+
+    raw = path.read_bytes().replace(b"\r\n", b"\n")
     config = FrozenConfig.model_validate(tomllib.loads(raw.decode("utf-8")))
     return config, hashlib.sha256(raw).hexdigest()

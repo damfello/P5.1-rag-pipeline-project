@@ -50,10 +50,11 @@ Full brief: `project-description.md`.
 ## Layout
 
 ```text
-src/northstar_rag/   our package (modules added per milestone)
-tests/               our tests
+src/northstar_rag/   our package (see README for the module list)
+tests/               our tests (no model downloads)
+configs/frozen.toml  frozen run configurations (ADR 0021)
 docs/adr/            decision records
-reports/             evaluation report (Milestone 3)
+reports/             evaluation report + generated results/ (Milestone 3)
 data/                course data – do not modify
 solution/            course reference implementation – do not modify
 ```
@@ -68,6 +69,15 @@ uv run poe                    # list all tasks
 uv run pytest solution/tests  # reference solution tests (not part of check)
 
 # Pipeline (ADR 0011): every run states its configuration
-uv run northstar-rag index --model minilm --strategy paragraph
-uv run northstar-rag index --model embeddinggemma --strategy small_to_big
+uv run northstar-rag index --model embeddinggemma
+uv run northstar-rag search "question" --model embeddinggemma
+uv run northstar-rag ask "question" --model embeddinggemma
+uv run northstar-rag eval-retrieval --model embeddinggemma
+# Frozen evaluation (ADR 0021): never edit configs/frozen.toml after a final run
+uv run northstar-rag evaluate --cases data/evaluation/questions.json
 ```
+
+## Status
+All three milestones are complete; results and analysis are in
+`reports/evaluation_report.md`. Deferred work (ADR 0020): a calibrated second
+abstention layer and an optional provider-backed (Gemini) generator.

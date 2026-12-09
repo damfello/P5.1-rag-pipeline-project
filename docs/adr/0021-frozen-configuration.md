@@ -37,4 +37,7 @@ threshold tuned for one model's score scale would handicap another model.
 ## Consequences
 - Any change to `configs/frozen.toml` after the final run must be explained
   in a new ADR and the final evaluation repeated.
-- The SHA-256 of the file is stored in every evaluation trace.
+- The SHA-256 of the file is stored in every evaluation trace. The first
+  version hashed raw bytes, so the final runs on a Windows checkout (CRLF)
+  recorded `dcf671f19a44...` while the committed LF file hashes to
+  `593bf122d649...` (same content). The hash now normalises line endings.
