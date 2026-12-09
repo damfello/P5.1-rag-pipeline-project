@@ -9,16 +9,12 @@ from pathlib import Path
 
 import click
 
-from .abstention import MIN_SCORE, Decision, decide
+from .abstention import MIN_SCORE, decide
 from .cases import load_cases
 from .embeddings import SPECS, Embedder, SentenceTransformerEmbedder, get_spec
-from .generation import (
-    ExtractiveGenerator,
-    GeneratedAnswer,
-    abstain_answer,
-    blocked_answer,
-)
+from .generation import ExtractiveGenerator
 from .indexing import BuiltIndex, IndexSummary, Strategy, build_index
+from .pipeline import PipelineAnswer, RagPipeline
 from .retrieval import CANDIDATE_FACTOR, DEFAULT_K, RetrievalResult, Retriever
 from .retrieval_metrics import CaseRetrieval, averages, evaluate_case
 from .safety import SafetyEvent
@@ -177,19 +173,17 @@ def render_contexts(
 
 
 def render_answer(
-    summary: IndexSummary,
-    question: str,
-    result: RetrievalResult,
-    min_score: float,
-    generator: str,
-    answer: GeneratedAnswer,
+    summary: IndexSummary, result: PipelineAnswer, min_score: float, generator: str
 ) -> str:
+    answer = result.answer
     lines = [
-        f"Question   : {question}",
+        f"Question   : {result.question}",
         f"collection : {summary.collection} | model: {summary.model_id}",
         f"generator  : {generator}",
-        *render_safety(result.safety_events),
-        render_decision(result, min_score),
+        *render_safety(result.retrieval.safety_events),
+        render_decision(result.retrieval, min_score),
+        f"STATUS: {result.status.value}",
+        *(f"CITATION PROBLEM: {problem}" for problem in result.citation_problems),
         "",
         "Answer:",
         wrap(answer.text),
@@ -199,10 +193,13 @@ def render_answer(
     if answer.evidence:
         lines.append("Evidence (sentence score):")
         lines += [f"   {e.score:.3f}  {e.chunk_id}" for e in answer.evidence]
-    if result.contexts:
+    if result.retrieval.contexts:
         lines.append(
             "Contexts   : "
-            + ", ".join(f"{c.parent.chunk_id} ({c.score:.3f})" for c in result.contexts)
+            + ", ".join(
+                f"{c.parent.chunk_id} ({c.score:.3f})"
+                for c in result.retrieval.contexts
+            )
         )
     return "\n".join(lines)
 
@@ -344,17 +341,9 @@ def ask(
     if not question.strip():
         raise click.BadParameter("the question is empty.", param_hint="QUESTION")
     with built_index(model, strategy, source) as (store, embedder, built, _, _):
-        result = Retriever(store, embedder, built).retrieve(question, k)
         generator = ExtractiveGenerator(embedder)
-        decision = decide(result, min_score)
-        if decision is Decision.PROCEED:
-            answer = generator.generate(question, result.contexts)
-        elif decision is Decision.BLOCKED:
-            answer = blocked_answer()
-        else:
-            answer = abstain_answer()
-    click.echo(
-        render_answer(
-            built.summary, question, result, min_score, generator.name, answer
+        pipeline = RagPipeline(
+            Retriever(store, embedder, built), generator, k=k, min_score=min_score
         )
-    )
+        result = pipeline.answer(question)
+    click.echo(render_answer(built.summary, result, min_score, generator.name))
