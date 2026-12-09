@@ -36,5 +36,7 @@ the options considered, what was chosen and why. Months later it answers
 | [0014](0014-embedding-model-selected.md) | Embedding model selected: EmbeddingGemma | Accepted |
 | [0015](0015-chunking-strategy-selected.md) | Chunking strategy selected: paragraphs | Accepted |
 | [0016](0016-prompt-injection-filter.md) | Prompt-injection filter | Accepted |
-| [0017](0017-abstention-rule.md) | Abstention rule: threshold on the best safe context | Accepted |
+| [0017](0017-abstention-rule.md) | Abstention rule: threshold on the best safe context | Accepted (second layer deferred by 0020) |
 | [0018](0018-extractive-generator.md) | Extractive generator (no-key baseline) | Accepted |
+| [0019](0019-citation-validation-and-answer-statuses.md) | Citation validation and answer statuses | Accepted |
+| [0020](0020-deferred-second-abstention-layer-and-llm.md) | Deferred: second abstention layer and provider-backed generation | Accepted |

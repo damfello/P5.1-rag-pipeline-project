@@ -1,6 +1,6 @@
 # 0017. Abstention rule: threshold on the best safe context
 
-- **Status:** Accepted
+- **Status:** Accepted (second layer deferred by 0020)
 - **Date:** 2026-12-08
 
 ## Context
