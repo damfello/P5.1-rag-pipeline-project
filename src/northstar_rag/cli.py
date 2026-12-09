@@ -9,9 +9,15 @@ from pathlib import Path
 
 import click
 
-from .abstention import MIN_SCORE, decide
+from .abstention import MIN_SCORE, Decision, decide
 from .cases import load_cases
 from .embeddings import SPECS, Embedder, SentenceTransformerEmbedder, get_spec
+from .generation import (
+    ExtractiveGenerator,
+    GeneratedAnswer,
+    abstain_answer,
+    blocked_answer,
+)
 from .indexing import BuiltIndex, IndexSummary, Strategy, build_index
 from .retrieval import CANDIDATE_FACTOR, DEFAULT_K, RetrievalResult, Retriever
 from .retrieval_metrics import CaseRetrieval, averages, evaluate_case
@@ -89,6 +95,15 @@ def built_index(
         store.close()
 
 
+def wrap(text: str) -> str:
+    """Indented lines of 84 characters; never split a [citation] at a hyphen."""
+
+    lines = textwrap.wrap(
+        text, width=84, break_on_hyphens=False, break_long_words=False
+    )
+    return textwrap.indent("\n".join(lines), "   ")
+
+
 def render_summary(summary: IndexSummary, load_s: float, build_s: float) -> str:
     lines = [
         f"Model loaded in {load_s:.1f} s; index rebuilt in {build_s:.1f} s "
@@ -156,8 +171,39 @@ def render_contexts(
             f"{context.rank}. {context.parent.chunk_id}  score={context.score:.3f}"
             f"  (matched {context.matched_chunk_id})",
             f"   {context.parent.title}",
-            textwrap.indent(textwrap.fill(context.parent.text, width=84), "   "),
+            wrap(context.parent.text),
         ]
+    return "\n".join(lines)
+
+
+def render_answer(
+    summary: IndexSummary,
+    question: str,
+    result: RetrievalResult,
+    min_score: float,
+    generator: str,
+    answer: GeneratedAnswer,
+) -> str:
+    lines = [
+        f"Question   : {question}",
+        f"collection : {summary.collection} | model: {summary.model_id}",
+        f"generator  : {generator}",
+        *render_safety(result.safety_events),
+        render_decision(result, min_score),
+        "",
+        "Answer:",
+        wrap(answer.text),
+        "",
+        f"Citations  : {', '.join(answer.citations) or 'none'}",
+    ]
+    if answer.evidence:
+        lines.append("Evidence (sentence score):")
+        lines += [f"   {e.score:.3f}  {e.chunk_id}" for e in answer.evidence]
+    if result.contexts:
+        lines.append(
+            "Contexts   : "
+            + ", ".join(f"{c.parent.chunk_id} ({c.score:.3f})" for c in result.contexts)
+        )
     return "\n".join(lines)
 
 
@@ -281,3 +327,34 @@ def eval_retrieval(
             evaluate_case(retriever, case, min_score=min_score) for case in loaded
         ]
     click.echo(render_retrieval_report(built.summary, cases, results, min_score))
+
+
+@main.command()
+@click.argument("question")
+@model_option
+@strategy_option
+@k_option
+@min_score_option
+@source_option
+def ask(
+    question: str, model: str, strategy: str, k: int, min_score: float, source: Path
+) -> None:
+    """Answer a question with citations (extractive generator, no API key)."""
+
+    if not question.strip():
+        raise click.BadParameter("the question is empty.", param_hint="QUESTION")
+    with built_index(model, strategy, source) as (store, embedder, built, _, _):
+        result = Retriever(store, embedder, built).retrieve(question, k)
+        generator = ExtractiveGenerator(embedder)
+        decision = decide(result, min_score)
+        if decision is Decision.PROCEED:
+            answer = generator.generate(question, result.contexts)
+        elif decision is Decision.BLOCKED:
+            answer = blocked_answer()
+        else:
+            answer = abstain_answer()
+    click.echo(
+        render_answer(
+            built.summary, question, result, min_score, generator.name, answer
+        )
+    )
