@@ -28,8 +28,8 @@ command `northstar-rag`.
 - Every command prints the configuration it used (collection, strategy,
   model name and pinned revision).
 - `.env` holds only secrets and machine-specific values (API keys).
-- Settings chosen during calibration (Milestone 3) will be frozen in a
-  versioned file; that is a separate decision.
+- Settings chosen during calibration (Milestone 3) are frozen in a
+  versioned file (ADR 0021).
 
 ## Rationale
 This follows our standard (parameters separate from environment and

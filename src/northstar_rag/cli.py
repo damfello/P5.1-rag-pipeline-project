@@ -11,12 +11,22 @@ import click
 
 from .abstention import MIN_SCORE, decide
 from .cases import load_cases
+from .config import DEFAULT_CONFIG, load_frozen
 from .embeddings import SPECS, Embedder, SentenceTransformerEmbedder, get_spec
+from .evaluation import (
+    RunSummary,
+    evaluate_case,
+    fmt,
+    render_markdown,
+    summarise,
+    write_outputs,
+)
 from .generation import ExtractiveGenerator
 from .indexing import BuiltIndex, IndexSummary, Strategy, build_index
 from .pipeline import PipelineAnswer, RagPipeline
 from .retrieval import CANDIDATE_FACTOR, DEFAULT_K, RetrievalResult, Retriever
-from .retrieval_metrics import CaseRetrieval, averages, evaluate_case
+from .retrieval_metrics import CaseRetrieval, averages
+from .retrieval_metrics import evaluate_case as evaluate_retrieval_case
 from .safety import SafetyEvent
 from .store import VectorStore
 
@@ -321,7 +331,8 @@ def eval_retrieval(
     with built_index(model, strategy, source) as (store, embedder, built, _, _):
         retriever = Retriever(store, embedder, built)
         results = [
-            evaluate_case(retriever, case, min_score=min_score) for case in loaded
+            evaluate_retrieval_case(retriever, case, min_score=min_score)
+            for case in loaded
         ]
     click.echo(render_retrieval_report(built.summary, cases, results, min_score))
 
@@ -347,3 +358,97 @@ def ask(
         )
         result = pipeline.answer(question)
     click.echo(render_answer(built.summary, result, min_score, generator.name))
+
+
+def render_run_summary(run: str, selected: bool, summary: RunSummary) -> str:
+    role = "selected" if selected else "baseline"
+    return "\n".join(
+        [
+            f"Run {run} ({role}) on {summary.cases} cases",
+            f"  decision accuracy : {fmt(summary.decision_accuracy)}",
+            f"  recall / MRR      : {fmt(summary.recall)} / {fmt(summary.mrr)}",
+            f"  term coverage     : {fmt(summary.term_coverage)}",
+            f"  answer relevance  : {fmt(summary.answer_relevance)}",
+            f"  faithfulness      : {fmt(summary.faithfulness)}",
+            f"  citation validity : {fmt(summary.citation_validity)}",
+            "  statuses          : "
+            + ", ".join(f"{k}={v}" for k, v in summary.statuses.items()),
+        ]
+    )
+
+
+@main.command()
+@click.option(
+    "--run",
+    "run_name",
+    default=None,
+    help="Run name from the frozen config (default: the selected run).",
+)
+@cases_option
+@click.option(
+    "--config",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    default=DEFAULT_CONFIG,
+    show_default=True,
+    help="Frozen configuration (ADR 0021).",
+)
+@click.option(
+    "--output-dir",
+    type=click.Path(file_okay=False, path_type=Path),
+    default=Path("reports/results"),
+    show_default=True,
+)
+@source_option
+def evaluate(
+    run_name: str | None, cases: Path, config: Path, output_dir: Path, source: Path
+) -> None:
+    """Evaluate a frozen run end to end; write Markdown and JSON results."""
+
+    frozen, config_sha256 = load_frozen(config)
+    try:
+        run, settings = frozen.run(run_name)
+    except ValueError as error:
+        raise click.BadParameter(str(error), param_hint="--run") from None
+    loaded = load_cases(cases)
+    model, strategy = settings.embedding_model, settings.strategy.value
+    with built_index(model, strategy, source) as (store, embedder, built, _, _):
+        generator = ExtractiveGenerator(
+            embedder, max_sentences=frozen.generation.max_sentences
+        )
+        pipeline = RagPipeline(
+            Retriever(store, embedder, built),
+            generator,
+            k=settings.k,
+            min_score=settings.min_score,
+        )
+        results = [evaluate_case(pipeline, case, settings.k) for case in loaded]
+    summary = summarise(results)
+    selected = run == frozen.selected
+    markdown = render_markdown(
+        run,
+        selected,
+        settings,
+        frozen.generation,
+        built.summary.model_id,
+        cases,
+        config_sha256,
+        results,
+        summary,
+    )
+    trace = {
+        "run": run,
+        "selected": selected,
+        "config_sha256": config_sha256,
+        "settings": settings.model_dump(mode="json"),
+        "generation": frozen.generation.model_dump(mode="json"),
+        "model_id": built.summary.model_id,
+        "collection": built.summary.collection,
+        "cases_file": cases.as_posix(),
+        "summary": summary.model_dump(mode="json"),
+        "results": [result.model_dump(mode="json") for result in results],
+    }
+    md_path, json_path = write_outputs(output_dir, run, cases, markdown, trace)
+    click.echo(render_run_summary(run, selected, summary))
+    wrong = [r.case.id for r in results if not r.decision_correct]
+    click.echo(f"  wrong decisions   : {', '.join(wrong) or 'none'}")
+    click.echo(f"Wrote {md_path.as_posix()} and {json_path.as_posix()}")

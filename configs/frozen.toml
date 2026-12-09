@@ -1,0 +1,36 @@
+# Settings frozen after calibration on data/evaluation/calibration.json
+# (ADR 0021). Committing this file is the freeze: changing it after the final
+# evaluation on data/evaluation/questions.json invalidates those results.
+#
+# Every run's min_score is the middle of the calibration gap between the
+# highest should-abstain top score and the lowest supported top score
+# (method of ADR 0017), rounded to two decimals.
+
+frozen_on = "2026-12-09"
+calibrated_on = "data/evaluation/calibration.json"
+selected = "gemma-paragraph"
+
+[generation]
+generator = "extractive"  # ADR 0018; provider-backed generation deferred (ADR 0020)
+max_sentences = 2         # ADR 0018
+
+# The selected system (ADR 0014, ADR 0015, ADR 0012, ADR 0017).
+[runs.gemma-paragraph]
+embedding_model = "embeddinggemma"
+strategy = "paragraph"
+k = 3
+min_score = 0.50  # gap 0.406 -> 0.603
+
+# Baseline: the embedding model (ADR 0007).
+[runs.minilm-paragraph]
+embedding_model = "minilm"
+strategy = "paragraph"
+k = 3
+min_score = 0.46  # gap 0.426 -> 0.503
+
+# Baseline: the chunking strategy (ADR 0005).
+[runs.gemma-small-to-big]
+embedding_model = "embeddinggemma"
+strategy = "small_to_big"
+k = 3
+min_score = 0.51  # gap 0.404 -> 0.613
